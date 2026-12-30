@@ -736,6 +736,130 @@ body {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Single-Line Upward-Rolling LRC Lyric Ticker (Unobtrusive, Above Dock)      */
+/* -------------------------------------------------------------------------- */
+.lyric-ticker {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px);
+  transform: translateX(-50%);
+  width: fit-content;
+  min-width: 180px;
+  max-width: min(620px, calc(100% - 36px));
+  padding: 4px 20px;
+  border-radius: 999px;
+  background: rgba(8, 10, 18, 0.44);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 0.5px solid rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+  z-index: 19;
+  opacity: 0;
+  transition:
+    opacity 0.3s var(--ease-apple),
+    bottom 0.35s var(--ease-apple);
+}
+
+.lyric-ticker.visible {
+  opacity: 1;
+}
+
+body.zen-mode .lyric-ticker {
+  bottom: max(26px, env(safe-area-inset-bottom));
+}
+
+.lyric-stage {
+  position: relative;
+  height: 38px;
+  min-width: min(460px, 68vw);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lyric-line {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 1px;
+  will-change: transform, opacity;
+  transition:
+    transform 0.38s var(--ease-apple),
+    opacity 0.34s var(--ease-apple);
+}
+
+.lyric-line.is-enter-bottom {
+  transform: translateY(105%);
+  opacity: 0;
+}
+
+.lyric-line.is-enter-top {
+  transform: translateY(-105%);
+  opacity: 0;
+}
+
+.lyric-line.is-active {
+  transform: translateY(0%);
+  opacity: 1;
+}
+
+.lyric-line.is-exit-up {
+  transform: translateY(-105%);
+  opacity: 0;
+}
+
+.lyric-line.is-exit-down {
+  transform: translateY(105%);
+  opacity: 0;
+}
+
+.lyric-main {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.lyric-sub {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: rgba(235, 235, 245, 0.72);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lyric-ticker {
+    background: rgba(16, 18, 24, 0.88);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .lyric-ticker {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 82px);
+    padding: 4px 14px;
+  }
+  .lyric-main {
+    font-size: 0.9375rem;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Bottom Floating Playback & Waveform Dock                                   */
 /* -------------------------------------------------------------------------- */
 .playback-dock {

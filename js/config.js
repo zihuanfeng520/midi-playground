@@ -240,6 +240,8 @@
     seamlessCorridor: true, // Offscreen silhouette unified neon tunnel
     showPathPreview: true,  // Next-bounce dotted trajectory + ghost square
     endZoomOut: true,       // Cinematic whole-maze zoom-out at song end
+    showLyrics: true,       // Single-line upward-flipping LRC ticker above dock
+    lyricsOffsetMs: 0,      // User LRC sync offset (-2000..2000 ms)
 
     // Multi-Engine Beat / Onset / Audio-to-MIDI Settings
     detectionEngine: "superflux-js", // "superflux-js" | "essentia-wasm" | "basic-pitch-ai"

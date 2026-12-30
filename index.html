@@ -11,11 +11,18 @@
   <!-- Content Layer: Full-Bleed WebGL Stage -->
   <canvas id="stageCanvas" class="stage-canvas" aria-label="方塊彈跳視覺舞台"></canvas>
 
-  <!-- Hidden File Input (Audio, MIDI, OSU, OSZ, ZIP) -->
+  <!-- Hidden File Input (Audio, MIDI, OSU, OSZ, ZIP, LRC) -->
   <input
     type="file"
     id="fileInput"
-    accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.mid,.midi,.osu,.osz,.zip,.midiplayground"
+    accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.mid,.midi,.osu,.osz,.zip,.midiplayground,.lrc"
+    multiple
+    hidden
+  >
+  <input
+    type="file"
+    id="lrcInput"
+    accept=".lrc,text/plain"
     hidden
   >
 
@@ -112,9 +119,44 @@
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>
             </svg>
           </div>
-          <span class="upload-title">拖放或點擊匯入音樂／譜面包</span>
-          <span class="upload-sub">支援 MP3 · WAV · OGG · M4A · MID · OSZ · 原版 ZIP</span>
+          <span class="upload-title">拖放或點擊匯入音樂／譜面包／歌詞</span>
+          <span class="upload-sub">支援 MP3 · WAV · MID · OSZ · ZIP · LRC 歌詞</span>
         </button>
+
+        <!-- LRC Single-Line Rolling Lyrics Panel -->
+        <div class="group-header">同步歌詞（LRC）</div>
+        <div class="grouped-list">
+          <div class="list-row">
+            <div class="track-meta">
+              <span class="row-label">歌詞檔案</span>
+              <span id="lrcStatusText" class="track-sub">可隨時拖入 .lrc，不中斷播放</span>
+            </div>
+            <div style="display:flex; gap:6px; flex-shrink:0;">
+              <button id="btnUploadLrc" class="btn btn-tinted" type="button" style="min-height: 36px; padding: 0 11px; white-space: nowrap;">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="18" height="14" x="3" y="5" rx="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/>
+                </svg>
+                <span>匯入 .lrc</span>
+              </button>
+              <button id="btnClearLrc" class="btn btn-icon hidden-block" type="button" style="width:36px; height:36px; min-width:36px; min-height:36px;" aria-label="清除已載入歌詞" title="清除歌詞">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="list-row">
+            <span class="row-label">顯示單行滾動歌詞</span>
+            <button id="swShowLyrics" class="apple-switch" role="switch" aria-checked="true" aria-label="顯示單行滾動歌詞"></button>
+          </div>
+          <div class="list-row list-row-col">
+            <div class="row-head">
+              <label class="row-label" for="rngLyricsOffset">歌詞同步偏移</label>
+              <span id="valLyricsOffset" class="row-value mono">0 ms</span>
+            </div>
+            <input id="rngLyricsOffset" class="apple-range" type="range" min="-2000" max="2000" step="50" value="0">
+          </div>
+        </div>
 
         <!-- Dynamic OSZ Difficulty Picker (only shown when an .osz archive is loaded) -->
         <div id="oszDifficultyGroup" class="hidden-block">
@@ -358,6 +400,11 @@
     </div>
   </div>
 
+  <!-- Single-Line Upward-Flipping LRC Lyric Ticker (Above Playback Dock) -->
+  <div id="lyricTicker" class="lyric-ticker" aria-live="off">
+    <div id="lyricStage" class="lyric-stage"></div>
+  </div>
+
   <!-- Bottom Floating Glass Playback Dock -->
   <footer class="playback-dock glass-surface" role="contentinfo">
     <div class="dock-controls">
@@ -422,14 +469,15 @@
           <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
         </svg>
       </div>
-      <h2>放開即可載入音樂或譜面包</h2>
-      <p>支援 MP3 / WAV / OGG / M4A 自動偵測，以及 MIDI / OSU / OSZ / 原版 ZIP 歌曲包</p>
+      <h2>放開即可載入音樂、譜面包或 LRC 歌詞</h2>
+      <p>支援 MP3 / WAV / OGG / M4A、MIDI / OSU / OSZ / 原版 ZIP，以及 .lrc 滾動歌詞（可與歌曲同時拖入）</p>
     </div>
   </div>
 
   <!-- Zero-build static modular scripts (works on GitHub Pages) -->
   <script defer src="js/config.js"></script>
   <script defer src="js/zip-midi.js"></script>
+  <script defer src="js/lyrics.js"></script>
   <script defer src="js/audio-analyzer.js"></script>
   <script defer src="js/engines-advanced.js"></script>
   <script defer src="js/world.js"></script>

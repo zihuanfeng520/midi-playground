@@ -34,6 +34,7 @@
     const engine = new MP.GameEngine(audioPlayer);
     const renderer = new MP.StageRenderer(stageCanvas);
     const recorder = new MP.VideoRecorder(stageCanvas, audioPlayer);
+    const lyricTicker = new MP.Lyrics.LyricTicker($("lyricTicker"), $("lyricStage"));
 
     // Track object: { name, subtitle, sourceType, audioBuffer, notes, analysis, engineCache, midiNotes, oszData }
     let currentTrack = null;
@@ -197,6 +198,12 @@
       setSwitch("swParticleTrail", cfg.particleTrail);
       setSwitch("swCameraPunch", cfg.cameraPunch);
       setSwitch("swShowGrid", cfg.showGrid);
+      setSwitch("swShowLyrics", cfg.showLyrics);
+
+      $("rngLyricsOffset").value = String(cfg.lyricsOffsetMs || 0);
+      $("valLyricsOffset").textContent = `${cfg.lyricsOffsetMs > 0 ? "+" : ""}${cfg.lyricsOffsetMs || 0} ms`;
+      lyricTicker.setEnabled(cfg.showLyrics);
+      lyricTicker.setOffsetMs(cfg.lyricsOffsetMs || 0);
 
       document.querySelectorAll(".theme-chip").forEach((el) => {
         el.classList.toggle("active", el.dataset.themeId === cfg.theme);
@@ -353,10 +360,48 @@
     }
 
     // -------------------------------------------------------------------------
+    // LRC Lyrics Importer (non-disruptive — never interrupts active music!)
+    // -------------------------------------------------------------------------
+    async function handleImportedLrc(file) {
+      if (!file) return;
+      try {
+        const parsed = await MP.Lyrics.parseLrcFile(file);
+        if (!parsed.lines || parsed.lines.length === 0) {
+          showToast("LRC 檔案中未偵測到有效時間軸歌詞（需含 [mm:ss.xx] 標籤）", 0, 3200);
+          return;
+        }
+        lyricTicker.setLyrics(parsed);
+        $("lrcStatusText").textContent = `${file.name} · ${parsed.lines.length} 句`;
+        $("btnClearLrc").classList.remove("hidden-block");
+        showToast(`已載入歌詞：${file.name}（${parsed.lines.length} 句）`, 100, 2000);
+      } catch (err) {
+        console.error(err);
+        showToast(`歌詞讀取失敗：${err.message || err}`, 0, 3200);
+      }
+    }
+
+    async function handleImportedFiles(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      const files = Array.from(fileList);
+      let mediaFile = null;
+      let lrcFile = null;
+      for (const f of files) {
+        if (f.name.toLowerCase().endsWith(".lrc")) lrcFile = f;
+        else if (!mediaFile) mediaFile = f;
+      }
+      if (lrcFile) await handleImportedLrc(lrcFile);
+      if (mediaFile) await handleImportedFile(mediaFile);
+    }
+
+    // -------------------------------------------------------------------------
     // Universal Importer: MP3/WAV/OGG/M4A/FLAC + MIDI + OSU + OSZ + Original ZIP
     // -------------------------------------------------------------------------
     async function handleImportedFile(file) {
       if (!file) return;
+      if (file.name.toLowerCase().endsWith(".lrc")) {
+        await handleImportedLrc(file);
+        return;
+      }
       activeDemoId = null;
       $("oszDifficultyGroup").classList.add("hidden-block");
       document.querySelectorAll(".track-btn").forEach((b) => b.classList.remove("active"));
@@ -581,10 +626,30 @@
     $("btnUploadTop").addEventListener("click", () => $("fileInput").click());
     $("dropZoneBtn").addEventListener("click", () => $("fileInput").click());
     $("fileInput").addEventListener("change", (e) => {
-      if (e.target.files && e.target.files[0]) {
-        handleImportedFile(e.target.files[0]);
+      if (e.target.files && e.target.files.length > 0) {
+        handleImportedFiles(e.target.files);
         e.target.value = "";
       }
+    });
+
+    // Dedicated LRC controls
+    $("btnUploadLrc").addEventListener("click", () => $("lrcInput").click());
+    $("lrcInput").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleImportedLrc(e.target.files[0]);
+        e.target.value = "";
+      }
+    });
+    $("btnClearLrc").addEventListener("click", () => {
+      lyricTicker.clear();
+      $("lrcStatusText").textContent = "可隨時拖入 .lrc，不中斷播放";
+      $("btnClearLrc").classList.add("hidden-block");
+    });
+    $("rngLyricsOffset").addEventListener("input", (e) => {
+      cfg.lyricsOffsetMs = Number(e.target.value);
+      $("valLyricsOffset").textContent = `${cfg.lyricsOffsetMs > 0 ? "+" : ""}${cfg.lyricsOffsetMs} ms`;
+      lyricTicker.setOffsetMs(cfg.lyricsOffsetMs);
+      MP.saveConfig();
     });
 
     // OSZ Difficulty switcher
@@ -662,8 +727,8 @@
       e.preventDefault();
       dragCounter = 0;
       $("dropOverlay").classList.remove("visible");
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-        handleImportedFile(e.dataTransfer.files[0]);
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handleImportedFiles(e.dataTransfer.files);
       }
     });
 
@@ -793,6 +858,12 @@
     bindSwitch("swParticleTrail", "particleTrail");
     bindSwitch("swCameraPunch", "cameraPunch");
     bindSwitch("swShowGrid", "showGrid");
+    $("swShowLyrics").addEventListener("click", () => {
+      cfg.showLyrics = !cfg.showLyrics;
+      setSwitch("swShowLyrics", cfg.showLyrics);
+      lyricTicker.setEnabled(cfg.showLyrics);
+      MP.saveConfig();
+    });
 
     // Physics, Delay & Seed controls
     $("rngMusicOffset").addEventListener("input", (e) => {
@@ -919,6 +990,10 @@
     function tick(nowMs) {
       const frameInfo = engine.update(nowMs, renderer.viewW, renderer.viewH, cfg);
       renderer.renderFrame(engine, frameInfo, cfg);
+
+      if (engine.mode === "playing" || engine.mode === "paused") {
+        lyricTicker.update(engine.timelineSec + (cfg.musicOffset || 0) / 1000);
+      }
 
       if (nowMs - lastWaveDraw > 48) {
         lastWaveDraw = nowMs;
