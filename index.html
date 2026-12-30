@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="MIDI Playground Web — 拖入 MP3/WAV/MIDI/OSZ/ZIP，支援 SuperFlux+節拍網格、Essentia.js WASM 與 Spotify Basic Pitch AI 三大引擎即時生成方塊彈跳音樂影片，純靜態部署於 GitHub Pages。">
+  <title>MIDI Playground Web · 音樂方塊彈跳工坊</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <!-- Content Layer: Full-Bleed WebGL Stage -->
+  <canvas id="stageCanvas" class="stage-canvas" aria-label="方塊彈跳視覺舞台"></canvas>
+
+  <!-- Hidden File Input (Audio, MIDI, OSU, OSZ, ZIP) -->
+  <input
+    type="file"
+    id="fileInput"
+    accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.mid,.midi,.osu,.osz,.zip,.midiplayground"
+    hidden
+  >
+
+  <!-- Functional Layer: Top Floating Liquid Glass Toolbar -->
+  <header class="top-toolbar glass-surface" role="banner">
+    <div class="toolbar-group">
+      <button id="btnToggleSidebar" class="btn btn-icon" aria-label="切換側邊設定面板" aria-expanded="true" title="側邊設定面板">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>
+        </svg>
+      </button>
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="16" height="16" x="4" y="4" rx="3"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">MIDI Playground Web</span>
+          <span class="brand-subtitle">SuperFlux · Essentia WASM · Basic Pitch AI</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mode Switch: Theatre Mode vs Play Mode -->
+    <div class="segmented-control" role="tablist" aria-label="遊玩與觀賞模式">
+      <button id="modeTheatre" class="segment-btn" role="tab" aria-selected="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="20" height="15" x="2" y="7" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/>
+        </svg>
+        <span>觀賞模式</span>
+      </button>
+      <button id="modeGame" class="segment-btn" role="tab" aria-selected="false">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/>
+        </svg>
+        <span>音遊模式</span>
+      </button>
+    </div>
+
+    <div class="toolbar-group">
+      <button id="btnUploadTop" class="btn btn-tinted" title="匯入 MP3 / WAV / MIDI / OSZ / ZIP">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>
+        </svg>
+        <span class="hide-narrow">匯入音樂</span>
+      </button>
+
+      <button id="btnRecord" class="btn btn-icon" aria-label="錄製 WebM 影片" title="錄製 WebM 影片">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>
+        </svg>
+      </button>
+
+      <button id="btnZen" class="btn btn-icon" aria-label="隱藏介面進入純淨全螢幕" title="純淨觀賞模式 (H)">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Exit Zen Mode Floating Button -->
+  <button id="btnExitZen" class="btn btn-icon glass-surface zen-exit-btn" aria-label="顯示控制介面" title="顯示介面 (H)">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>
+    </svg>
+  </button>
+
+  <!-- Free Camera Indicator -->
+  <div id="freecamBadge" class="freecam-badge glass-surface" role="status">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>
+    </svg>
+    <span>自由鏡頭（WASD 移動 · 滾輪縮放 · Tab 鎖定）</span>
+  </div>
+
+  <!-- Collapsible Left Glass Sidebar -->
+  <aside id="sidebar" class="sidebar glass-surface" aria-label="音樂與視覺控制面板">
+    <div class="sidebar-tabs">
+      <div class="segmented-control" role="tablist" aria-label="面板分頁">
+        <button class="segment-btn" role="tab" data-tab="music" aria-selected="true">音樂庫</button>
+        <button class="segment-btn" role="tab" data-tab="visuals" aria-selected="false">特效主題</button>
+        <button class="segment-btn" role="tab" data-tab="physics" aria-selected="false">迷宮設定</button>
+      </div>
+    </div>
+
+    <div class="sidebar-body">
+      <!-- TAB 1: MUSIC, OSZ/ZIP & 3-ENGINE DETECTION -->
+      <section id="tab-music" class="sidebar-panel active" role="tabpanel">
+        <button id="dropZoneBtn" class="upload-dropzone" type="button">
+          <div class="upload-icon-badge" aria-hidden="true">
+            <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>
+            </svg>
+          </div>
+          <span class="upload-title">拖放或點擊匯入音樂／譜面包</span>
+          <span class="upload-sub">支援 MP3 · WAV · OGG · M4A · MID · OSZ · 原版 ZIP</span>
+        </button>
+
+        <!-- Dynamic OSZ Difficulty Picker (only shown when an .osz archive is loaded) -->
+        <div id="oszDifficultyGroup" class="hidden-block">
+          <div class="group-header">osu! 譜面難度選擇（.osz）</div>
+          <div class="grouped-list">
+            <div class="list-row list-row-col">
+              <label class="row-label" for="selOszDiff">選擇譜面難度</label>
+              <select id="selOszDiff" class="apple-select"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="group-header">音訊智慧卡點引擎</div>
+        <div class="grouped-list">
+          <div class="list-row list-row-col">
+            <label class="row-label" for="selEngine">偵測引擎</label>
+            <select id="selEngine" class="apple-select"></select>
+            <span id="engineDescHint" class="row-hint">梅爾頻帶抗顫音 SuperFlux ＋ 動態節拍網格，極速零等待。</span>
+          </div>
+
+          <!-- DSP-specific controls (SuperFlux JS & Essentia WASM) -->
+          <div id="dspOptionsWrap">
+            <div class="list-row list-row-col">
+              <label class="row-label" for="selOnsetBand">卡點策略（Mainline / Groove）</label>
+              <select id="selOnsetBand" class="apple-select">
+                <option value="groove">律動節奏線 Groove（最推薦流行／電音）</option>
+                <option value="mainline">純主旋律線 Mainline（人聲／鋼琴／Synth）</option>
+                <option value="full">全頻段綜合 Full Mix</option>
+              </select>
+            </div>
+
+            <div class="list-row list-row-col">
+              <label class="row-label" for="selBeatQuantize">節拍網格吸附（Beat Grid）</label>
+              <select id="selBeatQuantize" class="apple-select">
+                <option value="8th">1/8 律動吸附（最穩最順，推薦）</option>
+                <option value="16th">1/16 密集連打吸附</option>
+                <option value="off">關閉（自由瞬態時間）</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Basic Pitch AI-specific controls -->
+          <div id="aiOptionsWrap" class="hidden-block">
+            <div class="list-row">
+              <span class="row-label">主旋律提純（Mainline 過濾）</span>
+              <button id="swAiMainline" class="apple-switch" role="switch" aria-checked="true" aria-label="AI 主旋律提純"></button>
+            </div>
+            <div class="list-row">
+              <span class="row-label">匯出 AI MIDI 檔</span>
+              <button id="btnExportMidi" class="btn btn-tinted" type="button" style="min-height: 36px; padding: 0 12px; white-space: nowrap; flex-shrink: 0;" disabled>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
+                </svg>
+                <span>下載 .mid</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="list-row list-row-col">
+            <div class="row-head">
+              <label class="row-label" for="rngSensitivity">偵測靈敏度</label>
+              <span id="valSensitivity" class="row-value mono">50%</span>
+            </div>
+            <input id="rngSensitivity" class="apple-range" type="range" min="15" max="90" step="1" value="50">
+          </div>
+
+          <div class="list-row list-row-col">
+            <div class="row-head">
+              <label class="row-label" for="rngMinSpacing">最小彈跳間距</label>
+              <span id="valMinSpacing" class="row-value mono">75 ms</span>
+            </div>
+            <input id="rngMinSpacing" class="apple-range" type="range" min="30" max="260" step="5" value="75">
+          </div>
+
+          <div class="list-row">
+            <span class="row-label">重新隨機生成迷宮</span>
+            <button id="btnRegenerate" class="btn btn-tinted" type="button" style="min-height: 36px; padding: 0 12px;">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>
+              </svg>
+              <span>重算路徑</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="group-header">內建即時示範曲目</div>
+        <div id="demoTrackList" class="grouped-list"></div>
+      </section>
+
+      <!-- TAB 2: VISUALS, SHADERS & THEMES -->
+      <section id="tab-visuals" class="sidebar-panel" role="tabpanel">
+        <div class="group-header">WebGL 後處理著色器</div>
+        <div class="grouped-list">
+          <div class="list-row list-row-col">
+            <label class="row-label" for="selShader">即時 Shader 濾鏡</label>
+            <select id="selShader" class="apple-select"></select>
+          </div>
+          <div class="list-row">
+            <span class="row-label">節拍脈衝聯動</span>
+            <button id="swReactivePulse" class="apple-switch" role="switch" aria-checked="true" aria-label="節拍脈衝聯動"></button>
+          </div>
+        </div>
+
+        <div class="group-header">進階特效與電影鏡頭</div>
+        <div class="grouped-list">
+          <div class="list-row">
+            <span class="row-label">無接縫霓虹發光隧道</span>
+            <button id="swSeamlessCorridor" class="apple-switch" role="switch" aria-checked="true" aria-label="無接縫霓虹發光隧道"></button>
+          </div>
+          <div class="list-row">
+            <span class="row-label">前瞻軌道與幽靈方塊</span>
+            <button id="swPathPreview" class="apple-switch" role="switch" aria-checked="true" aria-label="前瞻軌道與幽靈方塊"></button>
+          </div>
+          <div class="list-row">
+            <span class="row-label">曲終全景拉遠總覽</span>
+            <button id="swEndZoomOut" class="apple-switch" role="switch" aria-checked="true" aria-label="曲終全景拉遠總覽"></button>
+          </div>
+          <div class="list-row">
+            <span class="row-label">霓虹方塊輝光</span>
+            <button id="swSquareGlow" class="apple-switch" role="switch" aria-checked="true" aria-label="霓虹方塊輝光"></button>
+          </div>
+          <div class="list-row">
+            <span class="row-label">彩色彈跳釘發亮</span>
+            <button id="swColorPegs" class="apple-switch" role="switch" aria-checked="true" aria-label="彩色彈跳釘發亮"></button>
+          </div>
+          <div class="list-row">
+            <span class="row-label">撞擊衝擊波光環</span>
+            <button id="swShockwave" class="apple-switch" role="switch" aria-checked="true" aria-label="撞擊衝擊波光環"></button>
+          </div>
+          <div class="list-row">
+            <span class="row-label">流光殘影絲帶</span>
+            <button id="swMotionRibbon" class="apple-switch" role="switch" aria-checked="true" aria-label="流光殘影絲帶"></button>
+          </div>
+          <div class="list-row">
+            <span class="row-label">碰撞粒子迸發</span>
+            <button id="swBounceParticles" class="apple-switch" role="switch" aria-checked="true" aria-label="碰撞粒子迸發"></button>
+          </div>
+          <div class="list-row">
+            <span class="row-label">拖尾微粒</span>
+            <button id="swParticleTrail" class="apple-switch" role="switch" aria-checked="true" aria-label="拖尾微粒"></button>
+          </div>
+          <div class="list-row">
+            <span class="row-label">撞擊鏡頭震動</span>
+            <button id="swCameraPunch" class="apple-switch" role="switch" aria-checked="false" aria-label="撞擊鏡頭震動"></button>
+          </div>
+          <div class="list-row">
+            <span class="row-label">背景空間網格</span>
+            <button id="swShowGrid" class="apple-switch" role="switch" aria-checked="true" aria-label="背景空間網格"></button>
+          </div>
+        </div>
+
+        <div class="group-header">舞台配色主題（12 款）</div>
+        <div class="grouped-list">
+          <div id="themeGrid" class="theme-grid"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PHYSICS, CAMERA, SEED & GAMEPLAY -->
+      <section id="tab-physics" class="sidebar-panel" role="tabpanel">
+        <div class="group-header">鏡頭與同步</div>
+        <div class="grouped-list">
+          <div class="list-row list-row-col">
+            <label class="row-label" for="selCameraMode">鏡頭跟隨模式</label>
+            <select id="selCameraMode" class="apple-select"></select>
+          </div>
+          <div class="list-row list-row-col">
+            <div class="row-head">
+              <label class="row-label" for="rngMusicOffset">音畫偏移校正</label>
+              <span id="valMusicOffset" class="row-value mono">0 ms</span>
+            </div>
+            <input id="rngMusicOffset" class="apple-range" type="range" min="-300" max="300" step="5" value="0">
+          </div>
+          <div class="list-row list-row-col">
+            <div class="row-head">
+              <label class="row-label" for="rngStartDelay">起跑倒數延遲</label>
+              <span id="valStartDelay" class="row-value mono">2200 ms</span>
+            </div>
+            <input id="rngStartDelay" class="apple-range" type="range" min="1000" max="5000" step="100" value="2200">
+          </div>
+        </div>
+
+        <div class="group-header">迷宮演算法與亂數種子</div>
+        <div class="grouped-list">
+          <div class="list-row list-row-col">
+            <div class="row-head">
+              <label class="row-label" for="inpSeed">固定亂數種子（RNG Seed）</label>
+              <span id="valActiveSeed" class="row-value mono">隨機</span>
+            </div>
+            <input id="inpSeed" class="apple-input mono" type="text" inputmode="numeric" placeholder="留空＝每次隨機生成（可填數字復現迷宮）">
+          </div>
+          <div class="list-row list-row-col">
+            <div class="row-head">
+              <label class="row-label" for="rngSquareSpeed">方塊移動速度</label>
+              <span id="valSquareSpeed" class="row-value mono">560 px/s</span>
+            </div>
+            <input id="rngSquareSpeed" class="apple-range" type="range" min="280" max="1000" step="20" value="560">
+          </div>
+          <div class="list-row list-row-col">
+            <div class="row-head">
+              <label class="row-label" for="rngDirChance">轉向變換機率</label>
+              <span id="valDirChance" class="row-value mono">35%</span>
+            </div>
+            <input id="rngDirChance" class="apple-range" type="range" min="0" max="100" step="5" value="35">
+          </div>
+          <div class="list-row list-row-col">
+            <div class="row-head">
+              <label class="row-label" for="rngMaxNotes">最大音符上限（0＝無上限）</label>
+              <span id="valMaxNotes" class="row-value mono">無上限</span>
+            </div>
+            <input id="rngMaxNotes" class="apple-range" type="range" min="0" max="2500" step="50" value="0">
+          </div>
+        </div>
+
+        <div class="group-header">操作快捷鍵與重置</div>
+        <div class="grouped-list">
+          <div class="list-row list-row-col">
+            <span class="row-hint">
+              Space：播放 / 暫停（音遊模式為節拍擊打）<br>
+              R：重新開始 · Tab：切換自由鏡頭 · H：純淨全螢幕<br>
+              音遊模式可用任意字母鍵、方向鍵、空白鍵或滑鼠點擊打擊。
+            </span>
+          </div>
+          <div class="list-row">
+            <span class="row-label">恢復預設設定</span>
+            <button id="btnResetConfig" class="btn btn-destructive" type="button" style="min-height: 36px; padding: 0 12px;">
+              重置設定
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Play Mode Keystrokes HUD -->
+  <div id="keystrokesHud" class="keystrokes-hud glass-surface" aria-hidden="true">
+    <div style="display:flex; gap:6px;">
+      <span id="keyZ" class="key-cap">Z</span>
+      <span id="keyX" class="key-cap">X</span>
+      <span id="keySpace" class="key-cap">SPACE</span>
+      <span id="keyClick" class="key-cap">CLICK</span>
+    </div>
+  </div>
+
+  <!-- Bottom Floating Glass Playback Dock -->
+  <footer class="playback-dock glass-surface" role="contentinfo">
+    <div class="dock-controls">
+      <button id="btnPlayPause" class="btn btn-prominent" aria-label="播放或暫停" title="播放 / 暫停">
+        <svg id="iconPlay" class="icon" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="6 3 20 12 6 21 6 3"/>
+        </svg>
+        <svg id="iconPause" class="icon" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;">
+          <rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>
+        </svg>
+      </button>
+      <button id="btnRestart" class="btn btn-icon" aria-label="重新開始" title="重新開始 (R)">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="dock-timeline">
+      <div class="dock-meta">
+        <span id="dockTrackTitle" class="dock-track-title">載入示範曲中…</span>
+        <div class="dock-badges mono">
+          <span id="dockNotesCount">0 彈跳</span>
+          <span id="dockBpm">-- BPM</span>
+          <span id="dockTime">0:00 / 0:00</span>
+        </div>
+      </div>
+      <div id="waveformWrap" class="waveform-wrap" role="slider" aria-label="音樂播放進度與節拍點" tabindex="0">
+        <canvas id="waveformCanvas" class="waveform-canvas"></canvas>
+      </div>
+    </div>
+
+    <div class="dock-volume">
+      <button id="btnMute" class="btn btn-icon" style="width:36px; height:36px; min-width:36px; min-height:36px;" aria-label="靜音切換" title="靜音">
+        <svg id="iconVolOn" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+        <svg id="iconVolOff" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>
+        </svg>
+      </button>
+      <input id="rngVolume" class="apple-range" type="range" min="0" max="100" step="1" value="80" aria-label="音量大小">
+    </div>
+  </footer>
+
+  <!-- Status & Progress Toast -->
+  <div id="statusToast" class="status-toast glass-surface" role="status" aria-live="polite">
+    <div class="toast-row">
+      <span id="toastMsg" class="toast-msg">處理中…</span>
+      <span id="toastPct" class="row-value mono">0%</span>
+    </div>
+    <div class="progress-track">
+      <div id="toastFill" class="progress-fill"></div>
+    </div>
+  </div>
+
+  <!-- Drag & Drop Fullscreen Overlay -->
+  <div id="dropOverlay" class="drop-overlay" aria-hidden="true">
+    <div class="drop-card">
+      <div class="upload-icon-badge" style="margin:0 auto; width:56px; height:56px; border-radius:16px;">
+        <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+        </svg>
+      </div>
+      <h2>放開即可載入音樂或譜面包</h2>
+      <p>支援 MP3 / WAV / OGG / M4A 自動偵測，以及 MIDI / OSU / OSZ / 原版 ZIP 歌曲包</p>
+    </div>
+  </div>
+
+  <!-- Zero-build static modular scripts (works on GitHub Pages) -->
+  <script defer src="js/config.js"></script>
+  <script defer src="js/zip-midi.js"></script>
+  <script defer src="js/audio-analyzer.js"></script>
+  <script defer src="js/engines-advanced.js"></script>
+  <script defer src="js/world.js"></script>
+  <script defer src="js/game.js"></script>
+  <script defer src="js/shaders.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/recorder.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# OS & Editor artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.tmp
+.vscode/
+.idea/
+node_modules/
+
+# Local user test audio / video / beatmap files (keep out of public repo)
+*.mp4
+*.mp3
+*.wav
+*.m4a
+*.flac
+*.ogg
+*.webm
+*.osz
+*.zip
